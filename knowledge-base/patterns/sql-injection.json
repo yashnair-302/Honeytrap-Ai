@@ -1,0 +1,56 @@
+{
+  "id": "SQL_INJECTION",
+  "name": "SQL injection",
+  "severity": "HIGH",
+  "summary": "Text from a visitor is put into the text of an SQL statement, so the visitor can change what the statement does: read other tables, skip conditions or change data.",
+  "cwe": "CWE-89",
+  "relatedCwe": [
+    "CWE-943",
+    "CWE-20"
+  ],
+  "owaspCategory": "A05:2025 Injection",
+  "causes": [
+    "SQL is put together with + or a template string",
+    "Escaping by hand is trusted instead of parameters",
+    "Only the form in the browser checks the input"
+  ],
+  "sourcePatterns": [
+    "A value from the address, the query or the body appears inside the text given to prepare, query or exec"
+  ],
+  "indicators": [
+    {
+      "id": "ATTACK_INPUT",
+      "weight": 0.5,
+      "description": "The request carried text with the structure of an SQL injection"
+    },
+    {
+      "id": "REAL_ENDPOINT",
+      "weight": 0.2,
+      "description": "The application really has this endpoint, so the text may reach a query"
+    },
+    {
+      "id": "REPEATED",
+      "weight": 0.1,
+      "description": "The same visitor tried more than once"
+    }
+  ],
+  "reproduction": [
+    "Start an isolated copy with synthetic data",
+    "Send a condition that is always true, then the same one that is never true",
+    "The weakness is real only if the answer changes with the condition"
+  ],
+  "securePattern": "Keep the text of every SQL statement fixed and pass values as parameters.",
+  "remediation": [
+    "Replace every pasted value with a placeholder",
+    "Put wildcards into the value, not into the statement",
+    "Compare column names with a fixed list"
+  ],
+  "regressionTests": [
+    "Conditions in the text change nothing",
+    "A quotation mark is ordinary text",
+    "Ordinary searches return the same as before"
+  ],
+  "suspicion": "A visitor sent text with the structure of an SQL injection to an endpoint the application really has.",
+  "question": "every SQL statement behind the endpoint must have a fixed text and take its values as parameters. Checking the input in the browser or escaping by hand is not enough",
+  "safe": "The original application passes these values as parameters, so the database treats them as data only."
+}

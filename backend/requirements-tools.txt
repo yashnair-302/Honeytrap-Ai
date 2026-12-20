@@ -1,0 +1,7 @@
+# Scanners and tests. The platform runs without them and says which ones are missing.
+bandit==1.9.4
+pip-audit==2.10.1
+semgrep==1.189.0
+pytest==9.2.0
+# Stands in for DynamoDB, S3 and EventBridge in the tests of the AWS code.
+moto[dynamodb,s3,events]==5.2.7

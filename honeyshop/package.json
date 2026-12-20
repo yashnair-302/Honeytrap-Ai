@@ -1,0 +1,23 @@
+{
+  "name": "honeyshop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "HoneyShop - The Application Protected by HONEYTRAP AI",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning backend/server.js",
+    "dev": "vite frontend",
+    "build": "vite build frontend",
+    "test": "node --disable-warning=ExperimentalWarning --test tests/app.test.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
+  }
+}

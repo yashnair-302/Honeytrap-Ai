@@ -1,0 +1,15 @@
+{
+  "application": "HoneyShop",
+  "authorization": {
+    "ownerConsent": true,
+    "scope": "Local demonstration target. Source analysis and isolated reproduction only."
+  },
+  "entry": "backend/server.js",
+  "tests": "tests/app.test.js",
+  "login": { "method": "POST", "path": "/api/auth/login" },
+  "testAccounts": [
+    { "label": "User A", "userId": "user_001", "email": "alice@honeyshop.demo", "password": "Demo123!", "resources": { "orders": "order_101" } },
+    { "label": "User B", "userId": "user_002", "email": "bob@honeyshop.demo", "password": "Demo123!", "resources": { "orders": "order_202" } },
+    { "label": "Administrator", "role": "admin", "userId": "user_900", "email": "admin@honeyshop.demo", "password": "Demo123!", "resources": {} }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "Comment": "One HONEYTRAP AI investigation. Every stage is its own Lambda invocation, and nothing proceeds without a confirmed finding, passing tests and a person's decision.",
+  "StartAt": "Begin",
+  "TimeoutSeconds": 1296000,
+  "States": {
+    "Begin": {
+      "Type": "Task",
+      "Resource": "${StageFunction}",
+      "Parameters": { "stage": "begin", "runId.$": "$.runId", "execution.$": "$$.Execution.Id" },
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException", "Lambda.SdkClientException"], "IntervalSeconds": 2, "MaxAttempts": 4, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure" }],
+      "Next": "Detect"
+    },
+    "Detect": {
+      "Type": "Task",
+      "Resource": "${StageFunction}",
+      "Parameters": { "stage": "detect", "runId.$": "$.runId", "attempt.$": "$.attempt" },
+      "TimeoutSeconds": 120,
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException", "Lambda.SdkClientException"], "IntervalSeconds": 2, "MaxAttempts": 4, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure" }],
+      "Next": "IsItWorthAnAudit"
+    },
+    "IsItWorthAnAudit": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.outcome", "StringEquals": "TOO_WEAK", "Next": "NoChangeNeeded" }],
+      "Default": "ResearchThreats"
+    },
+    "ResearchThreats": {
+      "Type": "Task",
+      "Resource": "${StageFunction}",
+      "Parameters": { "stage": "research", "runId.$": "$.runId", "attempt.$": "$.attempt" },
+      "TimeoutSeconds": 180,
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException", "Lambda.SdkClientException"], "IntervalSeconds": 2, "MaxAttempts": 4, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure" }],
+      "Next": "AuditSource"
+    },
+    "AuditSource": {
+      "Type": "Task",
+      "Resource": "${StageFunction}",
+      "Parameters": { "stage": "audit", "runId.$": "$.runId", "attempt.$": "$.attempt" },
+      "TimeoutSeconds": 300,
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException", "Lambda.SdkClientException"], "IntervalSeconds": 2, "MaxAttempts": 4, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure" }],
+      "Next": "IsConfirmed"
+    },
+    "IsConfirmed": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.outcome", "StringEquals": "CONFIRMED", "Next": "WritePatch" }],
+      "Default": "NoChangeNeeded"
+    },
+    "NoChangeNeeded": { "Type": "Succeed" },
+    "WritePatch": {
+      "Type": "Task",
+      "Resource": "${StageFunction}",
+      "Parameters": { "stage": "remediate", "runId.$": "$.runId", "attempt.$": "$.attempt" },
+      "TimeoutSeconds": 180,
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException", "Lambda.SdkClientException"], "IntervalSeconds": 2, "MaxAttempts": 4, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure" }],
+      "Next": "IsThereAPatch"
+    },
+    "IsThereAPatch": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.outcome", "StringEquals": "NEEDS_HUMAN", "Next": "PersonNeeded" }],
+      "Default": "VerifyPatch"
+    },
+    "VerifyPatch": {
+      "Type": "Task",
+      "Resource": "${StageFunction}",
+      "Parameters": { "stage": "verify", "runId.$": "$.runId", "attempt.$": "$.attempt" },
+      "TimeoutSeconds": 300,
+      "Retry": [{ "ErrorEquals": ["Lambda.ServiceException", "Lambda.TooManyRequestsException", "Lambda.SdkClientException"], "IntervalSeconds": 2, "MaxAttempts": 4, "BackoffRate": 2 }],
+      "Catch": [{ "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure" }],
+      "Next": "DidItPass"
+    },
+    "DidItPass": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.outcome", "StringEquals": "PASSED", "Next": "WaitForAPerson" },
+        { "Variable": "$.outcome", "StringEquals": "RETRY", "Next": "WritePatch" }
+      ],
+      "Default": "PersonNeeded"
+    },
+    "WaitForAPerson": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::lambda:invoke.waitForTaskToken",
+      "Parameters": { "FunctionName": "${StageFunction}", "Payload": { "stage": "wait", "runId.$": "$.runId", "taskToken.$": "$$.Task.Token" } },
+      "TimeoutSeconds": 1209600,
+      "Catch": [
+        { "ErrorEquals": ["States.Timeout"], "ResultPath": "$.error", "Next": "NobodyDecided" },
+        { "ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "RecordFailure" }
+      ],
+      "Next": "WhatWasDecided"
+    },
+    "WhatWasDecided": {
+      "Type": "Choice",
+      "Choices": [{ "Variable": "$.decision", "StringEquals": "APPROVED", "Next": "Approved" }],
+      "Default": "Rejected"
+    },
+    "Approved": { "Type": "Succeed", "Comment": "Merging and deploying the change stays with the person." },
+    "Rejected": { "Type": "Succeed" },
+    "NobodyDecided": { "Type": "Succeed" },
+    "PersonNeeded": { "Type": "Succeed" },
+    "RecordFailure": {
+      "Type": "Task",
+      "Resource": "${StageFunction}",
+      "Parameters": { "stage": "fail", "runId.$": "$.runId", "error.$": "$.error" },
+      "Next": "Failed"
+    },
+    "Failed": { "Type": "Fail", "Error": "InvestigationFailed", "Cause": "The run record in DynamoDB has the reason." }
+  }
+}

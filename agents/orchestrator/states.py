@@ -1,0 +1,50 @@
+"""Every workflow state and the only moves allowed between them."""
+
+NEXT: dict[str, set[str]] = {
+    "SOURCE_RECEIVED": {"SOURCE_ANALYSIS_STARTED"},
+    "SOURCE_ANALYSIS_STARTED": {"APPLICATION_BLUEPRINT_CREATED"},
+    "APPLICATION_BLUEPRINT_CREATED": {"TWIN_GENERATION_STARTED"},
+    "TWIN_GENERATION_STARTED": {"TWIN_GENERATED"},
+    "TWIN_GENERATED": {"TWIN_VALIDATION_STARTED"},
+    "TWIN_VALIDATION_STARTED": {"TWIN_VALIDATION_PASSED"},
+    "TWIN_VALIDATION_PASSED": {"HONEYPOT_ACTIVE", "TWIN_VALIDATION_STARTED"},
+    "HONEYPOT_ACTIVE": {"SUSPICIOUS_EVENT_RECEIVED"},
+    "SUSPICIOUS_EVENT_RECEIVED": {"DETECTIVE_ANALYSIS_STARTED"},
+    "DETECTIVE_ANALYSIS_STARTED": {"HYPOTHESIS_CREATED"},
+    # Too little evidence ends a run here, without an audit.
+    "HYPOTHESIS_CREATED": {"THREAT_INTELLIGENCE_RETRIEVED", "AUDIT_INCONCLUSIVE"},
+    "THREAT_INTELLIGENCE_RETRIEVED": {"AUDIT_STARTED"},
+    "AUDIT_STARTED": {"VULNERABILITY_CONFIRMED", "VULNERABILITY_NOT_CONFIRMED", "AUDIT_INCONCLUSIVE"},
+    "VULNERABILITY_CONFIRMED": {"REMEDIATION_STARTED"},
+    # Some weaknesses have no patch that is safe to write automatically.
+    "REMEDIATION_STARTED": {"PATCH_CREATED", "HUMAN_INTERVENTION_REQUIRED"},
+    "PATCH_CREATED": {"VERIFICATION_STARTED"},
+    # A failed verification may go back for one more patch, then a person is asked.
+    "VERIFICATION_STARTED": {"VERIFICATION_PASSED", "VERIFICATION_FAILED"},
+    "VERIFICATION_FAILED": {"REMEDIATION_STARTED", "HUMAN_INTERVENTION_REQUIRED"},
+    "VERIFICATION_PASSED": {"PULL_REQUEST_CREATED", "LOCAL_PATCH_SAVED"},
+    "PULL_REQUEST_CREATED": {"AWAITING_HUMAN_APPROVAL"},
+    "LOCAL_PATCH_SAVED": {"AWAITING_HUMAN_APPROVAL"},
+    "AWAITING_HUMAN_APPROVAL": {"EVOLUTION_ANALYSIS_STARTED", "PATCH_APPROVED", "PATCH_REJECTED"},
+    "EVOLUTION_ANALYSIS_STARTED": {"EVOLUTION_RECOMMENDATION_CREATED", "PATCH_APPROVED", "PATCH_REJECTED"},
+    "EVOLUTION_RECOMMENDATION_CREATED": {"PATCH_APPROVED", "PATCH_REJECTED", "EVOLUTION_ANALYSIS_STARTED"},
+    "HUMAN_INTERVENTION_REQUIRED": {"REMEDIATION_STARTED"},
+    # The code reader could not confirm or repair the attack, as for a stack it does not read: the repairs that need no model may still apply.
+    "VULNERABILITY_NOT_CONFIRMED": {"REMEDIATION_STARTED"},
+    "AUDIT_INCONCLUSIVE": {"REMEDIATION_STARTED"},
+    "PATCH_APPROVED": set(),
+    "PATCH_REJECTED": set(),
+    "FAILED": set(),
+}
+FIRST = {"SOURCE_RECEIVED", "HONEYPOT_ACTIVE"}
+
+
+class InvalidTransition(Exception):
+    """Something tried to skip or repeat a stage."""
+
+
+def check(current: str | None, target: str) -> None:
+    if target == "FAILED" and current not in ("FAILED", "PATCH_APPROVED", "PATCH_REJECTED"):
+        return
+    if target not in (FIRST if current is None else NEXT.get(current, set())):
+        raise InvalidTransition(f"A workflow cannot go from {current or 'the start'} to {target}")

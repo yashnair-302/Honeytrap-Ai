@@ -1,0 +1,6 @@
+{
+  "app": "node bin/app.ts",
+  "output": "cdk.out",
+  "versionReporting": false,
+  "context": { "@aws-cdk/core:checkSecretUsage": true, "@aws-cdk/core:defaultCrossStackReferences": "strong", "@aws-cdk/aws-iam:minimizePolicies": true, "@aws-cdk/customresources:installLatestAwsSdkDefault": false }
+}

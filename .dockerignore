@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+.venv
+.honeytrap
+generated-twins
+**/dist
+.env
+.git
+**/__pycache__
+**/.next
+infrastructure/cdk.out
+infrastructure/node_modules
+docs

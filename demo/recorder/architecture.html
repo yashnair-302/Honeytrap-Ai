@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HONEYTRAP AI on AWS</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1280px; height: 720px; background: #0b1020; color: #e8ecf4; font-family: "Segoe UI", Arial, sans-serif; padding: 48px 64px; overflow: hidden; }
+  h1 { font-size: 34px; } h1 span { color: #f5b301; }
+  p.lead { color: #9aa6bd; margin: 8px 0 36px; font-size: 18px; }
+  .row { display: flex; gap: 22px; align-items: stretch; }
+  .col { flex: 1; display: grid; gap: 14px; align-content: start; }
+  .head { color: #9aa6bd; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2px; }
+  .box { border: 1px solid #26314a; background: #121a2e; border-radius: 12px; padding: 14px 16px; opacity: 0; transform: translateY(10px); animation: in .5s forwards; }
+  .box b { display: block; font-size: 19px; color: #fff; }
+  .box small { color: #9aa6bd; font-size: 14px; }
+  .aws b { color: #f5b301; }
+  .arrow { align-self: center; color: #f5b301; font-size: 34px; opacity: 0; animation: in .5s forwards; }
+  @keyframes in { to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+  <h1>HONEYTRAP AI <span>on AWS</span></h1>
+  <p class="lead">Sydney region · one EC2 server for the dashboard and decoys · a serverless pipeline for every investigation</p>
+  <div class="row">
+    <div class="col">
+      <div class="head">Visitors</div>
+      <div class="box" style="animation-delay:.2s"><b>Attackers</b><small>reach the public decoy</small></div>
+      <div class="box" style="animation-delay:.4s"><b>Your team</b><small>uses the dashboard</small></div>
+    </div>
+    <div class="arrow" style="animation-delay:.8s">→</div>
+    <div class="col">
+      <div class="head">Amazon EC2</div>
+      <div class="box aws" style="animation-delay:1s"><b>Dashboard</b><small>8 AI agents, live monitoring</small></div>
+      <div class="box aws" style="animation-delay:1.2s"><b>Decoys in Docker</b><small>locked down, no way out</small></div>
+    </div>
+    <div class="arrow" style="animation-delay:1.8s">→</div>
+    <div class="col">
+      <div class="head">Investigation pipeline</div>
+      <div class="box aws" style="animation-delay:2s"><b>Amazon EventBridge</b><small>starts each investigation</small></div>
+      <div class="box aws" style="animation-delay:2.3s"><b>AWS Step Functions</b><small>runs the agents in order</small></div>
+      <div class="box aws" style="animation-delay:2.6s"><b>AWS Lambda</b><small>detect, audit, fix, verify</small></div>
+    </div>
+    <div class="arrow" style="animation-delay:3.2s">→</div>
+    <div class="col">
+      <div class="head">Storage and secrets</div>
+      <div class="box aws" style="animation-delay:3.4s"><b>Amazon DynamoDB</b><small>run state</small></div>
+      <div class="box aws" style="animation-delay:3.7s"><b>Amazon S3</b><small>evidence and patches</small></div>
+      <div class="box aws" style="animation-delay:4s"><b>Systems Manager</b><small>the Gemini key, encrypted</small></div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,70 @@
+# Written for this project, so no rules are downloaded. They point at code worth
+# reading. Only the Auditor's isolated test can confirm a weakness.
+rules:
+  - id: express-record-returned-without-owner-check
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A record is loaded by an identifier from the address and returned, and the handler never mentions the signed-in account.
+    metadata: { cwe: CWE-639 }
+    patterns:
+      - pattern-either:
+          - pattern: |
+              function $HANDLER($REQ, $RES) { ... const $ROW = $LOAD($REQ.params.$ID); ... $RES.json(<... $ROW ...>); ... }
+          - pattern: |
+              ($REQ, $RES) => { ... const $ROW = $LOAD($REQ.params.$ID); ... $RES.json(<... $ROW ...>); ... }
+      - pattern-not: |
+          function $HANDLER($REQ, $RES) { ... <... $REQ.user.$KEY ...>; ... }
+      - pattern-not: |
+          function $HANDLER($REQ, $RES) { ... if (<... $REQ.user ...>) { ... } ... }
+      - pattern-not: |
+          ($REQ, $RES) => { ... if (<... $REQ.user ...>) { ... } ... }
+      - metavariable-regex: { metavariable: $LOAD, regex: (?i).*(find|get|load|fetch).* }
+      - metavariable-regex: { metavariable: $ID, regex: ^(?!product).* }
+
+  - id: sql-built-from-request
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A value from the request is placed inside SQL text. Use a bound parameter.
+    metadata: { cwe: CWE-89 }
+    mode: taint
+    pattern-sources:
+      - pattern: $REQ.params
+      - pattern: $REQ.query
+      - pattern: $REQ.body
+    pattern-sinks:
+      - pattern: $DB.prepare(...)
+      - pattern: $DB.exec(...)
+
+  - id: command-built-from-request
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: A value from the request reaches a system command.
+    metadata: { cwe: CWE-78 }
+    mode: taint
+    pattern-sources:
+      - pattern: $REQ.params
+      - pattern: $REQ.query
+      - pattern: $REQ.body
+    pattern-sinks:
+      - pattern: exec(...)
+      - pattern: execSync(...)
+
+  - id: request-to-address-from-request
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: The server fetches an address that the visitor supplies.
+    metadata: { cwe: CWE-918 }
+    mode: taint
+    pattern-sources:
+      - pattern: $REQ.params
+      - pattern: $REQ.query
+      - pattern: $REQ.body
+    pattern-sinks:
+      - pattern: fetch(...)
+
+  - id: raw-html-in-react
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Raw HTML is inserted into the page. Make sure it can never contain visitor input.
+    metadata: { cwe: CWE-79 }
+    pattern: <$TAG dangerouslySetInnerHTML={...} />

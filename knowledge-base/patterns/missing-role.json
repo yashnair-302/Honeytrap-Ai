@@ -1,0 +1,56 @@
+{
+  "id": "MISSING_ROLE",
+  "name": "Missing function level access control",
+  "severity": "HIGH",
+  "summary": "A function meant for administrators checks that somebody is signed in, but not what that account is allowed to do.",
+  "cwe": "CWE-862",
+  "relatedCwe": [
+    "CWE-285",
+    "CWE-863"
+  ],
+  "owaspCategory": "A01:2025 Broken Access Control",
+  "causes": [
+    "Signing in is treated as if it were permission",
+    "A new route was added outside the protected group",
+    "The link is hidden, so the gap is not noticed"
+  ],
+  "sourcePatterns": [
+    "A route returns the records of every account without a role check",
+    "An administrative address has sign-in middleware only"
+  ],
+  "indicators": [
+    {
+      "id": "ADMIN_FUNCTION",
+      "weight": 0.5,
+      "description": "The request was for a function meant for administrators"
+    },
+    {
+      "id": "LET_IN",
+      "weight": 0.3,
+      "description": "The decoy, which copies the original rules, let the visitor in"
+    },
+    {
+      "id": "CUSTOMER_ACCOUNT",
+      "weight": 0.1,
+      "description": "The account is an ordinary customer"
+    }
+  ],
+  "reproduction": [
+    "Sign in to an isolated copy as a customer and as an administrator",
+    "Use the function with both",
+    "The weakness is real only if the customer gets what the administrator gets"
+  ],
+  "securePattern": "Check the role of the signed-in account on the server before the function does anything, and refuse everyone else with 403.",
+  "remediation": [
+    "Reuse the role check the project already has",
+    "Put it on the route, before the handler"
+  ],
+  "regressionTests": [
+    "A customer is refused",
+    "A request without a session is rejected",
+    "An administrator is let in"
+  ],
+  "suspicion": "An account that is not an administrator used a function meant for administrators, and the decoy let it in as the original would.",
+  "question": "the server must check the role of the signed-in account before an administrative function does anything. Signing in is not a permission",
+  "safe": "The original application checks the role before this function does anything."
+}

@@ -1,0 +1,13 @@
+{
+  "name": "engine",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Source analysis, twin generation, patching and isolated testing. Called by the Python agents.",
+  "dependencies": {
+    "@babel/parser": "^8.1.8",
+    "diff": "^9.0.0",
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
+  }
+}

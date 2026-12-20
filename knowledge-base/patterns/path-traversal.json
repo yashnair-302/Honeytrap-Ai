@@ -1,0 +1,54 @@
+{
+  "id": "PATH_TRAVERSAL",
+  "name": "Path traversal",
+  "severity": "HIGH",
+  "summary": "A file is opened by a name the visitor sends. With \"..\" in the name, files outside the intended folder can be read.",
+  "cwe": "CWE-22",
+  "relatedCwe": [
+    "CWE-23",
+    "CWE-73"
+  ],
+  "owaspCategory": "A01:2025 Broken Access Control",
+  "causes": [
+    "A folder and a name are joined without a check",
+    "Only \"..\" in plain text is expected, not its encoded forms"
+  ],
+  "sourcePatterns": [
+    "A value from the visitor reaches sendFile, readFile or createReadStream through join"
+  ],
+  "indicators": [
+    {
+      "id": "ATTACK_INPUT",
+      "weight": 0.5,
+      "description": "The request carried a path that leads out of a folder"
+    },
+    {
+      "id": "REAL_ENDPOINT",
+      "weight": 0.2,
+      "description": "The application really has this endpoint, so the name may reach the file system"
+    },
+    {
+      "id": "REPEATED",
+      "weight": 0.1,
+      "description": "The same visitor tried more than once"
+    }
+  ],
+  "reproduction": [
+    "Start an isolated copy",
+    "Open a file that is meant for visitors",
+    "Ask for a harmless file outside the folder",
+    "The weakness is real only if its text comes back"
+  ],
+  "securePattern": "Use only the last part of the name, or refuse any path that does not stay inside the intended folder.",
+  "remediation": [
+    "Take the file name with basename before it is joined",
+    "Keep public files in a folder of their own"
+  ],
+  "regressionTests": [
+    "Files meant for visitors still open",
+    "No spelling of \"..\" leads out of the folder"
+  ],
+  "suspicion": "A visitor sent a path that leads out of its folder to an endpoint the application really has.",
+  "question": "a name from the visitor must never decide the folder. The resulting path has to stay inside the folder meant for it, after all encodings are undone",
+  "safe": "The original application opens no file outside the intended folder through this endpoint."
+}

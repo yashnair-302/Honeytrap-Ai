@@ -1,0 +1,39 @@
+{
+  "name": "honeytrap-ai",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Let attackers reveal the weakness. Let AI fix it.",
+  "type": "module",
+  "engines": {
+    "node": ">=24.12"
+  },
+  "workspaces": [
+    "engine",
+    "frontend",
+    "honeyshop"
+  ],
+  "scripts": {
+    "setup": "npm install && node scripts/setup.js && npm run build",
+    "setup:tools": "node scripts/setup.js tools",
+    "build": "npm run build -w honeyshop && npm run build -w frontend",
+    "start": "node scripts/python.js -m backend",
+    "demo": "node scripts/python.js -m backend.demo",
+    "dev:dashboard": "npm run dev -w frontend",
+    "knowledge": "node scripts/python.js -m backend.knowledge",
+    "test": "npm run test:shop && npm run test:engine && npm run test:backend && npm run test:frontend && npm run test:aws",
+    "test:shop": "npm test -w honeyshop",
+    "test:engine": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"tests/engine/*.test.js\"",
+    "test:backend": "node scripts/python.js -m pytest -q tests/backend",
+    "test:frontend": "npm test -w frontend",
+    "test:aws": "npm --prefix infrastructure install --no-audit --no-fund && npm --prefix infrastructure test",
+    "aws:costs": "node scripts/python.js infrastructure/costs.py",
+    "aws:templates": "npm --prefix infrastructure run synth"
+  },
+  "overrides": {
+    "dompurify": "^3.4.19"
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "eslint-plugin-security": "^4.2.1"
+  }
+}

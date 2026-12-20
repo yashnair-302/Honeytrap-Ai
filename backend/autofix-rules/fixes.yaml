@@ -1,0 +1,119 @@
+# Weaknesses with one safe, local repair, in any of the languages Semgrep reads.
+# Each rule carries its repair (fix or fix-regex). The Remediation agent applies
+# them only in a separate copy, Verification scans the copy again, and a person
+# approves the change. Logic flaws such as a missing ownership check have no rule
+# here: they depend on how each application decides who owns what.
+rules:
+  # ---- Python
+  - id: autofix-python-yaml-load
+    languages: [python]
+    severity: ERROR
+    message: yaml.load can build arbitrary objects from the document; yaml.safe_load builds plain data only.
+    metadata: { cwe: CWE-502, category: DESERIALIZATION }
+    pattern: yaml.load($DATA)
+    fix: yaml.safe_load($DATA)
+
+  - id: autofix-python-requests-verify-false
+    languages: [python]
+    severity: ERROR
+    message: The TLS certificate is not checked, so anyone on the network can read and change the traffic.
+    metadata: { cwe: CWE-295, category: TLS }
+    pattern: requests.$METHOD(..., verify=False, ...)
+    fix-regex: { regex: 'verify\s*=\s*False', replacement: 'verify=True' }
+
+  - id: autofix-python-subprocess-shell
+    languages: [python]
+    severity: ERROR
+    message: The command runs through a shell although its arguments are already a list, so shell syntax in them would be obeyed.
+    metadata: { cwe: CWE-78, category: COMMAND_INJECTION }
+    pattern: subprocess.$METHOD([...], ..., shell=True, ...)
+    fix-regex: { regex: 'shell\s*=\s*True', replacement: 'shell=False' }
+
+  - id: autofix-python-flask-debug
+    languages: [python]
+    severity: WARNING
+    message: Debug mode shows source code and an interactive console to anyone who triggers an error.
+    metadata: { cwe: CWE-489, category: DEBUG }
+    pattern: $APP.run(..., debug=True, ...)
+    fix-regex: { regex: 'debug\s*=\s*True', replacement: 'debug=False' }
+
+  - id: autofix-python-lxml-entities
+    languages: [python]
+    severity: ERROR
+    message: External entities are resolved, so an uploaded XML document can read files from the server.
+    metadata: { cwe: CWE-611, category: XXE }
+    pattern-either:
+      - pattern: lxml.etree.XMLParser(..., resolve_entities=True, ...)
+      - pattern: etree.XMLParser(..., resolve_entities=True, ...)
+    fix-regex: { regex: 'resolve_entities\s*=\s*True', replacement: 'resolve_entities=False' }
+
+  # ---- JavaScript and TypeScript
+  - id: autofix-js-xml-entities
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: External entities are expanded, so an uploaded XML document can read files from the server.
+    metadata: { cwe: CWE-611, category: XXE }
+    pattern-either:
+      - pattern: '$LIB.parseXml($DATA, {..., noent: true, ...})'
+      - pattern: '$LIB.parseXmlString($DATA, {..., noent: true, ...})'
+    fix-regex: { regex: 'noent\s*:\s*true', replacement: 'noent: false' }
+
+  - id: autofix-js-tls-reject-unauthorized
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: The TLS certificate is not checked, so anyone on the network can read and change the traffic.
+    metadata: { cwe: CWE-295, category: TLS }
+    pattern: '{..., rejectUnauthorized: false, ...}'
+    fix-regex: { regex: 'rejectUnauthorized\s*:\s*false', replacement: 'rejectUnauthorized: true' }
+
+  - id: autofix-js-cookie-httponly
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: The cookie can be read by scripts in the page, so one cross-site scripting flaw hands over the session.
+    metadata: { cwe: CWE-1004, category: COOKIE }
+    pattern: '{..., httpOnly: false, ...}'
+    fix-regex: { regex: 'httpOnly\s*:\s*false', replacement: 'httpOnly: true' }
+
+  # ---- Go
+  - id: autofix-go-insecure-skip-verify
+    languages: [go]
+    severity: ERROR
+    message: The TLS certificate is not checked, so anyone on the network can read and change the traffic.
+    metadata: { cwe: CWE-295, category: TLS }
+    pattern: 'tls.Config{..., InsecureSkipVerify: true, ...}'
+    fix-regex: { regex: 'InsecureSkipVerify\s*:\s*true', replacement: 'InsecureSkipVerify: false' }
+
+  # ---- Java
+  - id: autofix-java-xml-doctype
+    languages: [java]
+    severity: ERROR
+    message: Document type declarations are allowed, so an uploaded XML document can read files from the server.
+    metadata: { cwe: CWE-611, category: XXE }
+    pattern: $FACTORY.setFeature("http://apache.org/xml/features/disallow-doctype-decl", false)
+    fix: $FACTORY.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+
+  - id: autofix-java-cookie-httponly
+    languages: [java]
+    severity: WARNING
+    message: The cookie can be read by scripts in the page, so one cross-site scripting flaw hands over the session.
+    metadata: { cwe: CWE-1004, category: COOKIE }
+    pattern: $COOKIE.setHttpOnly(false)
+    fix: $COOKIE.setHttpOnly(true)
+
+  # ---- Ruby
+  - id: autofix-ruby-yaml-load
+    languages: [ruby]
+    severity: ERROR
+    message: YAML.load can build arbitrary objects from the document; YAML.safe_load builds plain data only.
+    metadata: { cwe: CWE-502, category: DESERIALIZATION }
+    pattern: YAML.load($DATA)
+    fix: YAML.safe_load($DATA)
+
+  # ---- PHP
+  - id: autofix-php-curl-verify-peer
+    languages: [php]
+    severity: ERROR
+    message: The TLS certificate is not checked, so anyone on the network can read and change the traffic.
+    metadata: { cwe: CWE-295, category: TLS }
+    pattern: curl_setopt($HANDLE, CURLOPT_SSL_VERIFYPEER, false)
+    fix: curl_setopt($HANDLE, CURLOPT_SSL_VERIFYPEER, true)

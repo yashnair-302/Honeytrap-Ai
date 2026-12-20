@@ -1,0 +1,50 @@
+{
+  "id": "IDOR",
+  "name": "Insecure direct object reference",
+  "severity": "HIGH",
+  "summary": "The server looks a record up by an identifier the client supplies and returns it without checking that the signed-in account is allowed to see it. Changing the identifier exposes someone else's record.",
+  "cwe": "CWE-639",
+  "relatedCwe": ["CWE-862", "CWE-863", "CWE-284"],
+  "owaspCategory": "A01:2025 Broken Access Control",
+  "owaspReferences": ["OWASP Top 10 A01:2025 Broken Access Control", "OWASP API Security Top 10 API1:2023: Broken Object Level Authorization"],
+  "causes": [
+    "Authentication is treated as if it were authorisation",
+    "The interface only links to the user's own records, so the gap is not noticed",
+    "Ownership is checked on the list endpoint but not on the detail endpoint",
+    "Identifiers are assumed to be unguessable"
+  ],
+  "sourcePatterns": [
+    "A route parameter reaches a query that filters only on the primary key",
+    "The record has an owner column that the handler never compares with the session account",
+    "The handler returns the record straight after a not-found check"
+  ],
+  "indicators": [
+    { "id": "OWNER_MISMATCH", "weight": 0.6, "description": "The signed-in account differs from the owner of the requested record" },
+    { "id": "AUTHENTICATED_ACTOR", "weight": 0.1, "description": "The request came from a signed-in account, so this is horizontal access rather than an anonymous probe" },
+    { "id": "RECORD_RETURNED", "weight": 0.1, "description": "The decoy returned the record, so the visitor had something to gain" },
+    { "id": "OWN_RECORD_FIRST", "weight": 0.1, "description": "The same account opened its own record first, then changed the identifier" },
+    { "id": "SEVERAL_IDENTIFIERS", "weight": 0.07, "description": "The same account has tried several identifiers on this endpoint" }
+  ],
+  "reproduction": [
+    "Use two synthetic accounts in an isolated copy of the application",
+    "Confirm each account can open its own record",
+    "Request the second account's record with the first account's session",
+    "The weakness is real only if that record comes back"
+  ],
+  "securePattern": "Load the record, compare its owner with the account in the server-side session, and refuse with 403 before any data is returned.",
+  "remediation": [
+    "Enforce ownership on the server for every read and write of the record",
+    "Take the account from the session, never from the request",
+    "Keep the change small and next to the lookup it protects"
+  ],
+  "regressionTests": [
+    "Each account can still open its own record",
+    "Another account's record is refused",
+    "A refused response contains none of the record",
+    "A request without a session is rejected",
+    "A missing record still returns 404"
+  ],
+  "suspicion": "A signed-in account reached a record owned by someone else by changing an identifier.",
+  "question": "the server must compare the record's owner with the signed-in account on every request. Being signed in is not enough, and hiding a link does not count",
+  "safe": "The original application enforces ownership on this endpoint. Only the decoy answers these requests."
+}

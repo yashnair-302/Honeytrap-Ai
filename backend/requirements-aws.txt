@@ -1,0 +1,3 @@
+# Added to the container image only: Lambda's runtime client and the code scanner used by the audit stage.
+awslambdaric==4.2.3
+semgrep==1.189.0

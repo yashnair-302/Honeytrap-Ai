@@ -1,0 +1,50 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@theme {
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --color-ground: #0c121d;
+  --color-panel: #131b29;
+  --color-raised: #1b2637;
+  --color-line: #26334a;
+  --color-ink: #e9edf5;
+  --color-dim: #9aa7bd;
+  --color-honey: #f5b301;
+  --color-honey-bright: #ffc933;
+  --color-honey-deep: #3a2d0a;
+  --color-good: #55c995;
+  --color-good-deep: #10332a;
+  --color-bad: #ff7a6b;
+  --color-bad-deep: #3d1b20;
+  --color-cool: #7db2ff;
+  --color-cool-deep: #172b4a;
+}
+
+@layer base {
+  body { background: var(--color-ground); color: var(--color-ink); font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.5; }
+  h1, h2, h3 { font-stretch: 112%; text-wrap: balance; }
+  h1 { font-size: 1.625rem; font-weight: 650; line-height: 1.2; }
+  h2 { font-size: 1.0625rem; font-weight: 620; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-honey); outline-offset: 2px; }
+  ::selection { background: var(--color-honey); color: var(--color-ground); }
+  * { scrollbar-color: var(--color-line) transparent; }
+}
+
+@layer components {
+  .hex { clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+  .data { width: 100%; border-collapse: collapse; text-align: left; }
+  .data th { font-weight: 500; color: var(--color-dim); padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--color-line); white-space: nowrap; }
+  .data td { padding: 0.55rem 0.75rem; border-bottom: 1px solid color-mix(in srgb, var(--color-line) 55%, transparent); vertical-align: top; }
+  .data tr:last-child td { border-bottom: 0; }
+}
+
+@layer components {
+  .marked-line { background: color-mix(in srgb, var(--color-bad) 22%, transparent); }
+  .react-flow.dark { --xy-background-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
