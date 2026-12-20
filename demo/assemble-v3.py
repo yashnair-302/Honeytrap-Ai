@@ -1,10 +1,12 @@
 """Builds demo/honeytrap-ai.mp4 from the recorded clips and the version 3 voice-over.
 
 Each scene's clips are joined, then fitted to its narration: a longer recording is sped up
-(at most 3 times), a shorter one holds its last frame. Run:
+(at most 3 times), a shorter one holds its last frame. Empty loading screens found by
+find-loading.py are cut out of the recordings first; the narration is never cut. Run:
     python demo/assemble-v3.py [path to the ffmpeg bin folder]
 """
 
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
@@ -14,8 +16,8 @@ BIN = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 FFMPEG = str(BIN / "ffmpeg.exe") if BIN else "ffmpeg"
 FFPROBE = str(BIN / "ffprobe.exe") if BIN else "ffprobe"
 FONT = "C\\:/Windows/Fonts/segoeuib.ttf"
-GAP = 0.7  # quiet after each scene's narration
-CARD = 3.0
+GAP = 0.35  # quiet after each scene's narration
+CARD = 2.0
 
 # (narration, [(clip, start, end)]): end None means to the end of the clip.
 SCENES = [
@@ -28,7 +30,7 @@ SCENES = [
     ("scene7.mp3", [("fix", 1.5, None)]),
     ("scene8.mp3", [("decide", 1.5, None)]),
     ("scene9.mp3", [("learning", 1.5, None)]),
-    ("scene10.mp3", [("architecture", 0, None)]),
+    ("scene10-stack.mp3", [("stack", 0, None)]),
 ]
 
 
@@ -49,11 +51,43 @@ def card(path: Path, title: str, subtitle: str) -> None:
         "-vf", text, "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", str(path))  # fmt: skip
 
 
+def load_finder():
+    spec = importlib.util.spec_from_file_location("find_loading", HERE / "find-loading.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.argv = [sys.argv[0], str(BIN) if BIN else ""]
+    spec.loader.exec_module(module)
+    module.MIN_RUN = 0.2
+    return module
+
+
+FINDER = None
+LOADING: dict[str, list[tuple[float, float]]] = {}
+
+
+def without_loading(clip: str, start: float, end: float | None) -> list[tuple[float, float | None]]:
+    """The parts of clip[start:end] that are not a loading screen."""
+    if clip not in LOADING:
+        LOADING[clip] = FINDER.loading(HERE / "clips" / f"{clip}.webm")
+        print(f"{clip}: loading screens cut at {LOADING[clip]}")
+    stop = end if end is not None else length(HERE / "clips" / f"{clip}.webm")
+    parts, here = [], start
+    for a, b in LOADING[clip]:
+        if b <= here or a >= stop:
+            continue
+        if a > here:
+            parts.append((here, a))
+        here = max(here, b)
+    if stop - here > 0.05:
+        parts.append((here, stop))
+    return [(a, b) for a, b in parts if b - a >= 0.15]
+
+
 def scene(index: int, voice: str, parts: list[tuple[str, float, float | None]], work: Path) -> Path:
     pieces = []
-    for n, (clip, start, end) in enumerate(parts):
+    cuts = [(clip, a, b) for clip, start, end in parts for a, b in without_loading(clip, start, end)]
+    for n, (clip, start, end) in enumerate(cuts):
         piece = work / f"s{index}-{n}.mp4"
-        cut = ["-ss", str(start)] + (["-to", str(end)] if end is not None else [])
+        cut = ["-ss", f"{start:.3f}", "-to", f"{end:.3f}"]
         run(FFMPEG, "-y", "-loglevel", "error", "-i", str(HERE / "clips" / f"{clip}.webm"), *cut, "-an", "-vf", "fps=30,scale=1280:720,format=yuv420p", "-c:v", "libx264", "-crf", "18", str(piece))
         pieces.append(piece)
     joined = work / f"s{index}-joined.mp4"
@@ -76,6 +110,8 @@ def scene(index: int, voice: str, parts: list[tuple[str, float, float | None]], 
 
 
 def main() -> None:
+    global FINDER
+    FINDER = load_finder()
     work = HERE / "build-v3"
     work.mkdir(exist_ok=True)
     card(work / "intro.mp4", "HONEYTRAP AI", "Let attackers show you the weak spot. Then fix it.")

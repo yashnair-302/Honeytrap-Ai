@@ -48,7 +48,7 @@ Nothing changes on its own. A person approves the fix and downloads the patch an
 
 Every finding is kept under Vulnerabilities and Code audit, and the Evolution agent studies how attackers used the decoy and suggests how to make it more convincing.
 
-## 10. Where AWS fits
-**Screen:** the architecture card, then the closing card.
+## 10. Tech stack, architecture and AWS
+**Screen:** the tech stack card (demo/recorder/stack.html), then the AWS card.
 
-AWS runs it all. EC2 hosts the dashboard and the decoys. EventBridge, Step Functions and Lambda run each investigation. DynamoDB and S3 keep the evidence, and Systems Manager keeps the AI key safe. HONEYTRAP AI: let attackers show you the weak spot, then fix it before it matters.
+Under the hood, the dashboard is React and Next.js. The eight agents run in Python, with FastAPI and Strands Agents, and use Google Gemini only to explain and propose. A Node.js engine reads the code, builds the decoys and tests every patch, and each decoy runs in its own Docker container. On AWS, everything is built with the CDK. EC2 hosts the dashboard and the decoys. EventBridge, Step Functions and Lambda run each investigation, serverless, so it costs nothing until an attack. DynamoDB and S3 keep the evidence, encrypted with KMS, and Systems Manager guards the AI key. HONEYTRAP AI: let attackers show you the weak spot, then fix it before it matters.

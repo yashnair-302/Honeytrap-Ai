@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HONEYTRAP AI: tech stack and AWS</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1280px; height: 720px; background: #0b1020; color: #e8ecf4; font-family: "Segoe UI", Arial, sans-serif; overflow: hidden; }
+  .panel { position: absolute; inset: 0; padding: 44px 64px; opacity: 0; transition: opacity .5s; }
+  .panel.on { opacity: 1; }
+  h1 { font-size: 34px; } h1 span { color: #f5b301; }
+  p.lead { color: #9aa6bd; margin: 8px 0 28px; font-size: 18px; }
+  .show { opacity: 0; transform: translateY(10px); transition: opacity .5s, transform .5s; }
+  .show.on { opacity: 1; transform: none; }
+  .box { border: 1px solid #26314a; background: #121a2e; border-radius: 12px; padding: 14px 18px; }
+  .box b { display: block; font-size: 20px; color: #fff; }
+  .box small { color: #9aa6bd; font-size: 15px; }
+  .tags { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .tags i { font-style: normal; font-size: 13px; color: #0b1020; background: #f5b301; border-radius: 999px; padding: 2px 10px; font-weight: 600; }
+  /* Panel 1: layers */
+  .layers { display: grid; gap: 10px; width: 820px; }
+  .down { text-align: center; color: #f5b301; font-size: 22px; line-height: 1; }
+  .side { position: absolute; right: 64px; top: 150px; width: 300px; }
+  .split { display: flex; gap: 14px; }
+  .split > div { flex: 1; }
+  /* Panel 2: AWS */
+  .row { display: flex; gap: 18px; align-items: stretch; }
+  .col { flex: 1; display: grid; gap: 12px; align-content: start; }
+  .head { color: #9aa6bd; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+  .aws b { color: #f5b301; }
+  .arrow { align-self: center; color: #f5b301; font-size: 34px; }
+  .cdk { display: inline-block; margin-bottom: 18px; padding: 8px 16px; border-radius: 10px; border: 1px solid #f5b301; color: #f5b301; font-size: 17px; font-weight: 600; }
+  .note { margin-top: 18px; display: flex; gap: 14px; }
+  .note div { flex: 1; border-left: 3px solid #f5b301; padding: 6px 12px; color: #cfd6e4; font-size: 16px; background: #10172a; }
+</style>
+</head>
+<body>
+  <section class="panel on" id="p1">
+    <h1>Tech stack <span>and architecture</span></h1>
+    <p class="lead">Plain JavaScript and Python · every decision in Python, every code task in Node.js</p>
+    <div class="layers">
+      <div class="box show" data-at="0.6"><b>Dashboard</b><small>what your team uses in the browser, with live updates</small>
+        <div class="tags"><i>React</i><i>Next.js</i><i>Tailwind</i><i>WebSocket</i></div></div>
+      <div class="down show" data-at="3.6">↓</div>
+      <div class="box show" data-at="3.9"><b>Platform and the 8 AI agents</b><small>orchestrator, detective, threat intel, auditor, remediation, verification, evolution, twin generator</small>
+        <div class="tags"><i>Python</i><i>FastAPI</i><i>Strands Agents</i><i>Google Gemini</i><i>SQLAlchemy</i></div></div>
+      <div class="down show" data-at="11.8">↓</div>
+      <div class="split">
+        <div class="box show" data-at="12.1"><b>Engine</b><small>reads code, builds decoys, tests patches</small>
+          <div class="tags"><i>Node.js</i><i>Babel</i></div></div>
+        <div class="box show" data-at="17.2"><b>Decoys</b><small>one locked container each, no way out</small>
+          <div class="tags"><i>Docker</i></div></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="box show" data-at="7.5"><b>The AI only explains</b><small>Gemini words explanations and proposes code. Only the tests can confirm a weakness or pass a fix.</small></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p2">
+    <h1>HONEYTRAP AI <span>on AWS</span></h1>
+    <p class="lead">Sydney region · one EC2 server for the dashboard and decoys · a serverless pipeline for every investigation</p>
+    <div class="cdk show" data-at="21.6">Built and deployed with AWS CDK · one command</div>
+    <div class="row">
+      <div class="col">
+        <div class="head show" data-at="24.6">Amazon EC2</div>
+        <div class="box aws show" data-at="24.8"><b>Dashboard</b><small>8 AI agents, live monitoring</small></div>
+        <div class="box aws show" data-at="25.6"><b>Decoys in Docker</b><small>locked down, no way out</small></div>
+      </div>
+      <div class="arrow show" data-at="27.9">→</div>
+      <div class="col">
+        <div class="head show" data-at="28.1">Investigation pipeline</div>
+        <div class="box aws show" data-at="28.3"><b>Amazon EventBridge</b><small>starts each investigation</small></div>
+        <div class="box aws show" data-at="29.3"><b>AWS Step Functions</b><small>runs the agents in order</small></div>
+        <div class="box aws show" data-at="30.3"><b>AWS Lambda</b><small>detect, audit, fix, verify</small></div>
+      </div>
+      <div class="arrow show" data-at="35.4">→</div>
+      <div class="col">
+        <div class="head show" data-at="35.6">Storage and secrets</div>
+        <div class="box aws show" data-at="35.8"><b>Amazon DynamoDB</b><small>run state</small></div>
+        <div class="box aws show" data-at="36.6"><b>Amazon S3</b><small>evidence and patches</small></div>
+        <div class="box aws show" data-at="38.6"><b>AWS KMS</b><small>one key encrypts it all</small></div>
+        <div class="box aws show" data-at="40.2"><b>Systems Manager</b><small>the Gemini key, encrypted</small></div>
+      </div>
+    </div>
+    <div class="note">
+      <div class="show" data-at="32.5">Serverless: costs nothing until an attack</div>
+      <div class="show" data-at="38.8">Encrypted with our own KMS key</div>
+      <div class="show" data-at="41.5">Decoys can't reach the internet</div>
+    </div>
+  </section>
+
+<script>
+  // Each element appears at its data-at second, in time with the narration.
+  const start = performance.now();
+  const panel2 = 21.2;
+  function tick() {
+    const t = (performance.now() - start) / 1000;
+    document.getElementById('p1').classList.toggle('on', t < panel2);
+    document.getElementById('p2').classList.toggle('on', t >= panel2);
+    for (const el of document.querySelectorAll('[data-at]')) if (t >= Number(el.dataset.at)) el.classList.add('on');
+    if (t < 60) requestAnimationFrame(tick);
+  }
+  tick();
+</script>
+</body>
+</html>

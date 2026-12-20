@@ -164,6 +164,10 @@ const SCENES = {
     await scroll(page, 450, 2500);
     await pause(1500);
   },
+  // The tech stack, then AWS, timed to the 50-second narration of the last scene.
+  async stack(page) {
+    await show(page, 'file:///' + join(HERE, 'stack.html').replaceAll('\\', '/'), 51000);
+  },
   async architecture(page) {
     await show(page, 'file:///' + join(HERE, 'architecture.html').replaceAll('\\', '/'), 19000);
   },

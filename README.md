@@ -10,7 +10,7 @@ Built for **Winter Hacks 2026** by **Yash Nair** ([yashnair-302](https://github.
 |---|---|
 | **Live website** (open demo, no password) | https://dashboard.3-24-2-120.nip.io |
 | **Public decoy** that attackers can reach | https://www.3-24-2-120.nip.io |
-| **Demo video** (2 min 36 s) | [demo/honeytrap-ai.mp4](demo/honeytrap-ai.mp4) |
+| **Demo video** (2 min 58 s) | [demo/honeytrap-ai.mp4](demo/honeytrap-ai.mp4) |
 
 ---
 
