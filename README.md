@@ -164,56 +164,39 @@ Everything runs in **one AWS region, Sydney (ap-southeast-2)**. It is written as
 #### The big picture
 
 ```mermaid
-flowchart LR
-    ATT[Attackers] -->|HTTPS 443| EIP
-    TEAM[Your team / judges] -->|HTTPS 443| EIP
+flowchart TB
+    USERS[Attackers, your team and judges] -->|HTTPS| EC2
 
-    subgraph SITE["Site stack"]
-        EIP[Elastic IP<br/>fixed address] --> EC2
-        subgraph EC2["Amazon EC2 t3.small, Amazon Linux 2023"]
-            CADDY[HTTPS container<br/>Caddy, free certificates]
-            GW[Gateway container<br/>routes each name,<br/>open demo or password]
-            PLAT[Platform container<br/>dashboard + 8 agents]
-            DOCK[Decoy containers<br/>private network, no way out]
-            CADDY --> GW --> PLAT
-            GW --> DOCK
-            PLAT -->|starts / stops| DOCK
-        end
+    subgraph EC2["1 - Amazon EC2 server (t3.small) with a fixed Elastic IP"]
+        direction LR
+        CADDY[HTTPS<br/>free certificates] --> GW[Gateway<br/>routes each name] --> PLAT[Platform<br/>dashboard + 8 agents]
+        GW --> DOCK[Decoys in Docker<br/>no way out]
     end
 
-    subgraph PIPE["Pipeline stack (serverless)"]
-        EB[Amazon EventBridge<br/>event bus]
-        SF[AWS Step Functions<br/>investigation workflow]
-        LS[AWS Lambda: Stages<br/>detect, research, audit,<br/>patch, verify]
-        LI[AWS Lambda: Ingest<br/>decoy events]
-        LR[AWS Lambda: Refresh<br/>security documents, weekly]
-        DDB[(Amazon DynamoDB<br/>run state)]
-        S3[(Amazon S3<br/>evidence, patches,<br/>sources, certificates)]
-        KMS[AWS KMS<br/>one encryption key]
+    subgraph PIPE["2 - Serverless investigation pipeline"]
+        direction LR
+        EB[EventBridge<br/>doorbell] --> SF[Step Functions<br/>manager] --> LS[Lambda<br/>one call per stage]
     end
 
-    SSM[AWS Systems Manager<br/>Parameter Store:<br/>Gemini key, encrypted]
-    SM[AWS Secrets Manager<br/>master key]
-    ECR[Amazon ECR<br/>container image]
-    CW[Amazon CloudWatch<br/>logs, alarm, dashboard]
-    GEM[(Google Gemini<br/>Flash-Lite)]
+    subgraph STORE["3 - Storage, encrypted with one KMS key"]
+        direction LR
+        DDB[(DynamoDB<br/>run state)]
+        S3[(S3<br/>evidence + patches)]
+    end
 
-    PLAT -->|1. InvestigationRequested| EB
-    EB -->|2. starts| SF
-    SF -->|3. one call per stage| LS
-    LS --> DDB
-    LS --> S3
-    PLAT --> DDB
-    PLAT --> S3
-    LS -.->|explanations| GEM
-    PLAT -.->|explanations| GEM
-    LS --> SSM
-    PLAT --> SSM
-    PLAT --> SM
-    EC2 -->|pulls image| ECR
-    PLAT --> CW
-    DDB -.-> KMS
-    S3 -.-> KMS
+    subgraph KEYS["4 - Keys and watching"]
+        direction LR
+        SSM[Systems Manager<br/>Gemini key]
+        SM[Secrets Manager<br/>master key]
+        CW[CloudWatch<br/>logs + alarm]
+        ECR[ECR<br/>container image]
+    end
+
+    PLAT -->|InvestigationRequested| EB
+    LS --> STORE
+    PLAT --> STORE
+    PLAT --> KEYS
+    LS -.->|explanations| GEM[(Google Gemini<br/>Flash-Lite)]
 ```
 
 **Figure 5.** All the AWS parts and how they talk to each other.
