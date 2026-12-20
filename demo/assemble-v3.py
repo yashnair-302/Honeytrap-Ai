@@ -1,4 +1,4 @@
-"""Builds demo/honeytrap-ai-demo-v3.mp4 from the recorded clips and the version 3 voice-over.
+"""Builds demo/honeytrap-ai.mp4 from the recorded clips and the version 3 voice-over.
 
 Each scene's clips are joined, then fitted to its narration: a longer recording is sped up
 (at most 3 times), a shorter one holds its last frame. Run:
@@ -83,7 +83,7 @@ def main() -> None:
     parts = [work / "intro.mp4"] + [scene(i + 1, voice, clips, work) for i, (voice, clips) in enumerate(SCENES)] + [work / "outro.mp4"]
     listing = work / "all.txt"
     listing.write_text("".join(f"file '{p.as_posix()}'\n" for p in parts), encoding="utf8")
-    out = HERE / "honeytrap-ai-demo-v3.mp4"
+    out = HERE / "honeytrap-ai.mp4"
     run(FFMPEG, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing), "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(out))
     print(f"{out} ({length(out):.1f} seconds)")
 

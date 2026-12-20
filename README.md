@@ -10,7 +10,7 @@ Built for **Winter Hacks 2026** by **Yash Nair** ([yashnair-302](https://github.
 |---|---|
 | **Live website** (open demo, no password) | https://dashboard.3-24-2-120.nip.io |
 | **Public decoy** that attackers can reach | https://www.3-24-2-120.nip.io |
-| **Demo video** (2 min 36 s) | [demo/honeytrap-ai-demo-v3.mp4](demo/honeytrap-ai-demo-v3.mp4) |
+| **Demo video** (2 min 36 s) | [demo/honeytrap-ai.mp4](demo/honeytrap-ai.mp4) |
 
 ---
 
@@ -155,41 +155,187 @@ flowchart TB
 
 ### 6.2 How it runs on AWS
 
+Everything runs in **one AWS region, Sydney (ap-southeast-2)**. It is written as code with the **AWS CDK** (`infrastructure/`), so the whole setup is created with one command and removed with one command.
+
 ![AWS architecture](docs/images/aws-architecture.jpg)
 
-**Figure 4.** The live deployment in the Sydney region (ap-southeast-2).
+**Figure 4.** The card from the demo video: visitors on the left, the EC2 server, the serverless investigation pipeline, and storage and secrets on the right.
+
+#### The big picture
 
 ```mermaid
 flowchart LR
-    V[Attackers] -->|HTTPS| EC2
-    T[Your team] -->|HTTPS| EC2
+    ATT[Attackers] -->|HTTPS 443| EIP
+    TEAM[Your team / judges] -->|HTTPS 443| EIP
 
-    subgraph EC2["Amazon EC2 (t3.small)"]
-        GW[Gateway<br/>HTTPS + routing]
-        DASH[Dashboard + 8 agents]
-        DOCK[Decoys in Docker<br/>private network, no way out]
-        GW --> DASH
-        GW --> DOCK
+    subgraph SITE["Site stack"]
+        EIP[Elastic IP<br/>fixed address] --> EC2
+        subgraph EC2["Amazon EC2 t3.small, Amazon Linux 2023"]
+            CADDY[HTTPS container<br/>Caddy, free certificates]
+            GW[Gateway container<br/>routes each name,<br/>open demo or password]
+            PLAT[Platform container<br/>dashboard + 8 agents]
+            DOCK[Decoy containers<br/>private network, no way out]
+            CADDY --> GW --> PLAT
+            GW --> DOCK
+            PLAT -->|starts / stops| DOCK
+        end
     end
 
-    DASH -->|1. new investigation| EB[Amazon EventBridge]
-    EB -->|2. starts| SF[AWS Step Functions]
-    SF -->|3. each stage| L[AWS Lambda<br/>detect, research, audit,<br/>fix, verify]
-    L --> DDB[(Amazon DynamoDB<br/>run state)]
-    L --> S3[(Amazon S3<br/>evidence + patches)]
-    DASH --> SSM[AWS Systems Manager<br/>Gemini key, encrypted]
-    DASH --> CW[Amazon CloudWatch<br/>logs]
+    subgraph PIPE["Pipeline stack (serverless)"]
+        EB[Amazon EventBridge<br/>event bus]
+        SF[AWS Step Functions<br/>investigation workflow]
+        LS[AWS Lambda: Stages<br/>detect, research, audit,<br/>patch, verify]
+        LI[AWS Lambda: Ingest<br/>decoy events]
+        LR[AWS Lambda: Refresh<br/>security documents, weekly]
+        DDB[(Amazon DynamoDB<br/>run state)]
+        S3[(Amazon S3<br/>evidence, patches,<br/>sources, certificates)]
+        KMS[AWS KMS<br/>one encryption key]
+    end
+
+    SSM[AWS Systems Manager<br/>Parameter Store:<br/>Gemini key, encrypted]
+    SM[AWS Secrets Manager<br/>master key]
+    ECR[Amazon ECR<br/>container image]
+    CW[Amazon CloudWatch<br/>logs, alarm, dashboard]
+    GEM[(Google Gemini<br/>Flash-Lite)]
+
+    PLAT -->|1. InvestigationRequested| EB
+    EB -->|2. starts| SF
+    SF -->|3. one call per stage| LS
+    LS --> DDB
+    LS --> S3
+    PLAT --> DDB
+    PLAT --> S3
+    LS -.->|explanations| GEM
+    PLAT -.->|explanations| GEM
+    LS --> SSM
+    PLAT --> SSM
+    PLAT --> SM
+    EC2 -->|pulls image| ECR
+    PLAT --> CW
+    DDB -.-> KMS
+    S3 -.-> KMS
 ```
 
-**Figure 5.** The same deployment as a diagram. It is three CDK stacks:
+**Figure 5.** All the AWS parts and how they talk to each other.
+
+#### The AWS services and what each one does
+
+| AWS service | What it does in HONEYTRAP AI, in simple words |
+|---|---|
+| **Amazon EC2** (t3.small) | The one server. It runs the dashboard, the 8 agents and the decoys as Docker containers. It is replaced on every deployment and set never to bill for extra CPU. |
+| **Elastic IP** | A fixed public address (3.24.2.120), so the website names never change. |
+| **nip.io** (free name service, not AWS) | Turns the address into names such as `dashboard.3-24-2-120.nip.io`, so we didn't have to buy a domain. |
+| **Amazon VPC + security group** | The server's private network. Only ports 443 (HTTPS) and 80 (needed for certificates) are open. There is no NAT gateway to pay for. |
+| **Amazon ECR** | Stores the container image of the platform. The server downloads it when it starts. |
+| **Amazon EventBridge** | The doorbell. When the Detective finds a suspicious visitor, the platform sends an `InvestigationRequested` event, and a rule starts the workflow. A second rule keeps a log of suspicious visits, and a weekly schedule refreshes the security documents. |
+| **AWS Step Functions** | The manager of each investigation. It runs the stages in a fixed order and stops anything from skipping ahead (Figure 7). |
+| **AWS Lambda** | Three functions in one container image: **Stages** (does the work of each stage), **Ingest** (receives events from decoys) and **Refresh** (downloads the OWASP, MITRE, NIST and NVD documents again every week). |
+| **Amazon DynamoDB** | Remembers where each investigation is and what each agent said. Pay per use; old records expire on their own. |
+| **Amazon S3** | Keeps the evidence, source copies, patches and reports, and the HTTPS certificates. Fully private; files are deleted after 7 to 30 days. |
+| **AWS KMS** | One customer-managed encryption key, rotated automatically. It encrypts DynamoDB, S3, the logs and the secrets. |
+| **AWS Systems Manager Parameter Store** | Holds the **Gemini API key** as an encrypted SecureString. Only the server and the Stages function may read that one parameter. |
+| **AWS Secrets Manager** | Holds a random master key, from which the server derives its other keys (for example the key that encrypts stored GitHub tokens). |
+| **Amazon CloudWatch** | Logs from the server and every function, an alarm when an investigation fails, and a dashboard with time per stage. |
+| **Amazon API Gateway** | A signed-only door (`POST /events`) for a copy of the platform running elsewhere, such as on a laptop, to send its events to AWS. |
+| **AWS Budgets** | Emails a warning at 50% and 90% of a $10 monthly budget. |
+| **IAM roles** | Each part gets only the permissions it needs. For example, Ingest can only write, and Stages can read source copies but not certificates. |
+
+#### What happens inside the server
+
+The server runs **three containers** plus the decoys:
+
+1. **HTTPS (Caddy):** gets free HTTPS certificates automatically for every name and passes requests on.
+2. **Gateway** (`infrastructure/gateway.js`): decides which site each name goes to: `dashboard.`, `shop.` or `www.` (the public decoy). In the open demo it lets everyone in. It adds a secret header so the inner sites only accept requests that came through it.
+3. **Platform:** the dashboard, the API, the 8 agents and the engine. It also starts and stops decoys through Docker.
+4. **Decoys:** each in its own Docker container on a private network with **no way out to the internet**.
+
+All containers drop every Linux privilege they don't need (`--cap-drop ALL`, `no-new-privileges`).
+
+#### One attack, through AWS
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Attacker
+    participant D as Decoy (EC2, Docker)
+    participant P as Platform (EC2)
+    participant EB as EventBridge
+    participant SF as Step Functions
+    participant L as Lambda (Stages)
+    participant DB as DynamoDB + S3
+    actor H as Person
+
+    A->>D: SQL injection on the public decoy
+    D->>P: request recorded
+    P->>P: Detective: "attacker, SQL injection"
+    P->>DB: save evidence and source copy
+    P->>EB: InvestigationRequested
+    EB->>SF: start the workflow
+    SF->>L: Detect
+    SF->>L: Research threats
+    SF->>L: Audit source
+    SF->>L: Write patch
+    SF->>L: Verify patch
+    L->>DB: each stage saves its result
+    SF->>P: wait for a person (task token)
+    P->>H: shown in Remediation and Verification
+    H->>P: Approve
+    P->>SF: decision sent back
+    SF-->>DB: investigation closed: Approved
+```
+
+**Figure 6.** The path of one attack through AWS.
+
+- The platform on EC2 catches the attack and starts the investigation through EventBridge.
+- Step Functions calls the Lambda function once per stage.
+- Each stage reads and writes DynamoDB and S3.
+- At the end, Step Functions **waits for a person** (for up to 14 days) using a task token. The platform sends back the decision when someone presses Approve or Dismiss.
+
+#### The investigation workflow in Step Functions
+
+```mermaid
+flowchart TD
+    B[Begin] --> D[Detect]
+    D --> W{Worth an audit?}
+    W -->|no| N[No change needed]
+    W -->|yes| R[Research threats]
+    R --> AU[Audit source]
+    AU --> C{Weakness confirmed?}
+    C -->|no| N
+    C -->|yes| WP[Write patch]
+    WP --> P{Is there a patch?}
+    P -->|no| PN[Person needed]
+    P -->|yes| V[Verify patch]
+    V --> OK{Did it pass?}
+    OK -->|failed, try next repair| WP
+    OK -->|no repair left| PN
+    OK -->|passed| WA[Wait for a person<br/>up to 14 days]
+    WA --> Q{Decision}
+    Q --> AP[Approved]
+    Q --> RJ[Rejected]
+```
+
+**Figure 7.** The real state machine (`infrastructure/state-machine.asl.json`).
+
+- Every box is a separate Lambda call with its own time limit (2 to 5 minutes).
+- Nothing goes forward without a confirmed weakness, passing tests and a person's decision.
+- Any error goes to a "record failure" step, and a CloudWatch alarm fires.
+
+#### Why this design
+
+- **Cheap when idle:** the pipeline is serverless. EventBridge, Step Functions, Lambda and DynamoDB cost nothing until an attack starts an investigation. Only the one small server runs all the time.
+- **Safe:** decoys have no way out, the data is encrypted with our own KMS key, S3 is private, and every role has the smallest permissions.
+- **Simple to tear down:** every resource is set to be deleted with its stack, so `cdk destroy` leaves nothing behind.
+
+#### The three stacks
 
 | Stack | What it creates |
 |---|---|
-| **Site** | One EC2 server with an Elastic IP. It runs the gateway (HTTPS certificates), the dashboard, the agents and the decoys in Docker. |
-| **Pipeline** | The serverless investigation: EventBridge receives an event for each investigation, Step Functions runs the stages in order, and each stage is a Lambda function. DynamoDB keeps the state; S3 keeps the evidence and patches. |
-| **Decoys** | The image and settings for decoys (Fargate decoys are an option that is off by default). |
+| **Site** | VPC, security group, Elastic IP, the EC2 server, its IAM role, Secrets Manager master key, the server's log group, and the container image in ECR |
+| **Pipeline** | KMS key, DynamoDB table, S3 bucket, EventBridge bus and rules, Step Functions workflow, three Lambda functions, API Gateway, CloudWatch alarm and dashboard, budget, and a CodeBuild project for tests |
+| **Decoys** | A separate network and an ECS Fargate cluster for decoys, with a task that has **no AWS permissions at all**. Optional, off in the live demo: the decoys run on the EC2 server instead. |
 
-The Gemini API key is stored as an **encrypted SecureString in AWS Systems Manager**. It is never in the code, the repository or the server's environment file.
+Two optional stacks exist in the code but are **not deployed**: an Amazon Bedrock Knowledge Base, and CloudFront with AWS WAF.
 
 ### 6.3 Two kinds of decoy
 
@@ -202,7 +348,7 @@ flowchart TD
     L --> M
 ```
 
-**Figure 6.** Any stack can be protected.
+**Figure 8.** Any stack can be protected.
 
 - **Written decoy:** for apps the code reader understands (Express + React). New code is generated from the blueprint.
 - **Live decoy:** for any other stack. The app itself runs in isolation, and the decoy learns from its traffic which request signs in and which records belong to whom.
@@ -241,7 +387,7 @@ sequenceDiagram
     Orchestrator-->>Person: patch + report, or a GitHub pull request
 ```
 
-**Figure 7.** A real run on the live site with OWASP Juice Shop. The SQL injection was traced to `routes/search.ts` line 23. The fix passed 7 of 7 checks on the rebuilt decoy and waited for a person's approval.
+**Figure 9.** A real run on the live site with OWASP Juice Shop. The SQL injection was traced to `routes/search.ts` line 23. The fix passed 7 of 7 checks on the rebuilt decoy and waited for a person's approval.
 
 Each investigation moves through a fixed set of states. The Orchestrator refuses any move that isn't in its table:
 
@@ -264,7 +410,7 @@ stateDiagram-v2
     Closed --> [*]
 ```
 
-**Figure 8.** Investigation states (simplified).
+**Figure 10.** Investigation states (simplified).
 
 ## 8. Every page of the dashboard
 
@@ -285,16 +431,16 @@ stateDiagram-v2
 
 <table>
 <tr>
-<td><img src="docs/images/application.jpg" alt="Application page"><br><b>Figure 9.</b> Run the agents on Juice Shop.</td>
-<td><img src="docs/images/decoy.jpg" alt="Juice Shop decoy"><br><b>Figure 10.</b> The live Juice Shop decoy.</td>
+<td><img src="docs/images/application.jpg" alt="Application page"><br><b>Figure 11.</b> Run the agents on Juice Shop.</td>
+<td><img src="docs/images/decoy.jpg" alt="Juice Shop decoy"><br><b>Figure 12.</b> The live Juice Shop decoy.</td>
 </tr>
 <tr>
-<td><img src="docs/images/monitoring.jpg" alt="Honeypot monitoring"><br><b>Figure 11.</b> Visitor simulator and verdicts.</td>
-<td><img src="docs/images/investigation.jpg" alt="Investigation"><br><b>Figure 12.</b> The investigation and its evidence.</td>
+<td><img src="docs/images/monitoring.jpg" alt="Honeypot monitoring"><br><b>Figure 13.</b> Visitor simulator and verdicts.</td>
+<td><img src="docs/images/investigation.jpg" alt="Investigation"><br><b>Figure 14.</b> The investigation and its evidence.</td>
 </tr>
 <tr>
-<td><img src="docs/images/remediation.jpg" alt="Remediation"><br><b>Figure 13.</b> How the repair was chosen.</td>
-<td><img src="docs/images/verification.jpg" alt="Verification"><br><b>Figure 14.</b> 7 of 7 checks passed.</td>
+<td><img src="docs/images/remediation.jpg" alt="Remediation"><br><b>Figure 15.</b> How the repair was chosen.</td>
+<td><img src="docs/images/verification.jpg" alt="Verification"><br><b>Figure 16.</b> 7 of 7 checks passed.</td>
 </tr>
 </table>
 
